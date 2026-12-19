@@ -546,7 +546,7 @@ th{
 
 <header>
   <h1>NJROTC Uniform Inspection</h1>
-  <p>Tap missed requirements. Grades automatically sync to Google Sheets as you work.</p>
+  <p>Tap missed requirements. Grades automatically save as you work.</p>
 </header>
 
 <main>
@@ -560,10 +560,8 @@ th{
   <label>NS Level</label>
   <select id="nsLevel">
     <option value="">Select NS level...</option>
-    <option value="NS1">NS1</option>
-    <option value="NS2">NS2</option>
-    <option value="NS3">NS3</option>
-    <option value="NS4">NS4</option>
+    <option value="NS1">NS1 (Underclassmen)</option>
+    <option value="NS2-4">NS2-4 (Upperclassmen)</option>
   </select>
 </div>
 
@@ -606,7 +604,7 @@ th{
 
 <div>
   <button class="danger" type="button" onclick="openAbsencePicker()">
-    Mark Absent
+    Absent Cadets
   </button>
 </div>
 
@@ -682,13 +680,13 @@ th{
 </button>
 
 <button class="danger" type="button" onclick="clearHistory()">
-  Clear Local History
+  Clear Device History
 </button>
 
 </div>
 
 <p id="syncStatus" aria-live="polite" style="margin:12px 0 0;color:#667085;font-size:13px;">
-  Changes sync automatically after you begin grading.
+  Changes save automatically as you begin grading.
 </p>
 
 </section>
@@ -702,7 +700,7 @@ th{
     Inspection History
   </h2>
 
-  <span style="font-size:12px;color:#667085;">Google Sheets sync is automatic</span>
+  <span style="font-size:12px;color:#667085;">Saving is automatic</span>
 
 </div>
 
@@ -1332,8 +1330,8 @@ function scheduleAutoSave() {
       await sendToGoogleSheets({ action: "saveInspection", inspection: record });
       setSyncStatus("Autosaved to Google Sheets • " + new Date().toLocaleTimeString(), false);
     } catch (error) {
-      console.error("Automatic inspection sync failed:", error);
-      setSyncStatus("Saved on this device; Google Sheets sync failed. It will retry after another change or when connection returns.", true);
+      console.error("Automatic saving failed:", error);
+      setSyncStatus("Saved on this device; Automatic saving failed. It will retry after another change or when connection returns.", true);
     }
   }, 700);
 }
@@ -1347,17 +1345,17 @@ function handleInspectionContextChange() {
     upsertLocalRecord(previousRecord);
     sendToGoogleSheets({ action: "saveInspection", inspection: previousRecord })
       .then(function() {
-        setSyncStatus("Previous cadet's draft synced. Ready for the next cadet.", false);
+        setSyncStatus("Previous cadet's draft saved. Ready for the next cadet.", false);
       })
       .catch(function(error) {
         console.error("Previous cadet autosave failed:", error);
-        setSyncStatus("Previous cadet's draft is backed up locally; Google Sheets sync failed.", true);
+        setSyncStatus("Previous cadet's draft is backed up on this device; Automatic Saving failed.", true);
       });
   }
   draftTouched = false;
   resetInspectionScores();
   activeContext = readInspectionContext();
-  setSyncStatus("Select and grade a cadet. Changes will sync automatically.", false);
+  setSyncStatus("Select and grade a cadet. Changes will save automatically.", false);
 }
 
 /*
@@ -1996,7 +1994,6 @@ async function submitAbsences(){
   if(!context.block){ toast("Select a block in the absence window."); return; }
   if(!context.date){ toast("Select an inspection date first."); return; }
   if(!names.length){ toast("Select at least one cadet."); return; }
-  if(!confirm("Mark " + names.length + " cadet(s) absent for " + context.date + " in " + context.block + "?")) return;
   closeAbsencePicker();
   clearTimeout(autosaveTimer);
   if(draftTouched && contextIsComplete(activeContext)){
@@ -3150,7 +3147,7 @@ renderHistory();
     <div class="absence-context-fields">
       <label>NS Level
         <select id="absenceNsLevel" onchange="renderAbsenceChoices()">
-          <option value="">Select NS level...</option><option value="NS1">NS1</option><option value="NS2">NS2</option><option value="NS3">NS3</option><option value="NS4">NS4</option>
+          <option value="">Select NS level...</option><option value="NS1">NS1 (Underclassmen)</option><option value="NS2-4">NS2-4 (Upperclassmen)</option>
         </select>
       </label>
       <label>Block
