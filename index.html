@@ -1355,7 +1355,7 @@ function handleInspectionContextChange() {
       });
   }
   draftTouched = false;
-  clearInspection();
+  resetInspectionScores();
   activeContext = readInspectionContext();
   setSyncStatus("Select and grade a cadet. Changes will sync automatically.", false);
 }
@@ -1838,33 +1838,27 @@ CLEAR CURRENT INSPECTION
 ==========================================================
 */
 
-function clearInspection(){
-
+function resetInspectionScores(){
   clearTimeout(autosaveTimer);
   draftTouched = false;
-
   missed.clear();
-
   deductions = {};
-
   comments = "";
   merits = [];
-
   updateCommentPreview();
   updateMeritPreview();
-
-
-  /*
-    IMPORTANT:
-    The selected block and cadet are NOT cleared.
-
-    This means you can clear an inspection
-    without having to select the cadet again.
-  */
-
-
   renderItems();
+}
 
+function clearInspection(){
+  // Clear the current scoring and reset the selection fields, but keep the date.
+  resetInspectionScores();
+  document.getElementById("nsLevel").value = "";
+  document.getElementById("block").value = "";
+  updateCadetList();
+  document.getElementById("cadet").value = "";
+  activeContext = readInspectionContext();
+  setSyncStatus("Inspection cleared. Select a cadet to begin.", false);
 }
 
 
@@ -1931,13 +1925,15 @@ async function finishInspection(){
 let selectedAbsentCadets = new Set();
 
 function openAbsencePicker(){
-  const context = readInspectionContext();
-  if(!context.nsLevel){ toast("Select an NS level first."); return; }
-  if(!context.block){ toast("Select a block first."); return; }
-  if(!context.date){ toast("Select an inspection date first."); return; }
+  // The absence workflow has its own NS-level and block selectors, so the
+  // scorer's top fields do not need to be completed first.
   selectedAbsentCadets = new Set();
+  const nsSelect = document.getElementById("absenceNsLevel");
+  const blockSelect = document.getElementById("absenceBlock");
+  nsSelect.value = document.getElementById("nsLevel").value || "";
+  blockSelect.value = document.getElementById("block").value || "";
   document.getElementById("absenceSearch").value = "";
-  document.getElementById("absenceContextText").textContent = context.nsLevel + " · " + context.block + " · " + context.date;
+  document.getElementById("absenceContextText").textContent = "Choose the NS level and block, then search and select absent cadets.";
   renderAbsenceChoices();
   document.getElementById("absenceDialog").classList.add("show");
   document.body.style.overflow = "hidden";
@@ -1950,12 +1946,13 @@ function closeAbsencePicker(){
 }
 
 function renderAbsenceChoices(){
-  const block = document.getElementById("block").value;
+  const block = document.getElementById("absenceBlock").value;
   const query = document.getElementById("absenceSearch").value.trim().toLowerCase();
   const list = document.getElementById("absenceList");
   const cadets = (cadetsByBlock[block] || []).filter(name => name.toLowerCase().includes(query));
   list.innerHTML = "";
-  if(!cadets.length){ list.innerHTML = '<div style="padding:14px;color:#667085">No matching cadets.</div>'; }
+  if(!block){ list.innerHTML = '<div style="padding:14px;color:#667085">Select a block to see its cadet roster.</div>'; }
+  else if(!cadets.length){ list.innerHTML = '<div style="padding:14px;color:#667085">No matching cadets.</div>'; }
   cadets.forEach(name => {
     const label = document.createElement("label");
     label.className = "absence-choice";
@@ -1977,7 +1974,7 @@ function renderAbsenceChoices(){
 
 function selectVisibleAbsentees(shouldSelect){
   const query = document.getElementById("absenceSearch").value.trim().toLowerCase();
-  (cadetsByBlock[document.getElementById("block").value] || []).filter(name => name.toLowerCase().includes(query)).forEach(name => {
+  (cadetsByBlock[document.getElementById("absenceBlock").value] || []).filter(name => name.toLowerCase().includes(query)).forEach(name => {
     if(shouldSelect) selectedAbsentCadets.add(name);
     else selectedAbsentCadets.delete(name);
   });
@@ -1989,8 +1986,15 @@ function updateAbsenceCount(){
 }
 
 async function submitAbsences(){
-  const context = readInspectionContext();
+  const context = {
+    nsLevel: document.getElementById("absenceNsLevel").value,
+    block: document.getElementById("absenceBlock").value,
+    date: document.getElementById("date").value
+  };
   const names = [...selectedAbsentCadets];
+  if(!context.nsLevel){ toast("Select an NS level in the absence window."); return; }
+  if(!context.block){ toast("Select a block in the absence window."); return; }
+  if(!context.date){ toast("Select an inspection date first."); return; }
   if(!names.length){ toast("Select at least one cadet."); return; }
   if(!confirm("Mark " + names.length + " cadet(s) absent for " + context.date + " in " + context.block + "?")) return;
   closeAbsencePicker();
@@ -2246,7 +2250,7 @@ GOOGLE SHEETS AUTOMATIC SYNC
 ==========================================================
 */
 
-const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzDC-_YghE5NmjbN6M6yB3mWNUN5CIhe7BJFeoSMiLEWUYAQdMfvr6yJBATRBRfGheQ/exec";
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxc7ZZ2XXTLC9xgTyfIdA-rsg6X-dImdAM-rpFfbqoGfX79EXORgGmx9FSGOtxc16a4/exec";
 
 
 /*
@@ -3080,7 +3084,7 @@ HTML/JavaScript, so this is not secure authentication.
 ==========================================================
 */
 
-const WEEKLY_PASSWORD = "wardog";
+const WEEKLY_PASSWORD = "Testing";
 
 function unlockWebsite() {
   const passwordInput = document.getElementById("accessPassword");
@@ -3142,7 +3146,19 @@ renderHistory();
 <div class="absence-dialog" id="absenceDialog" role="dialog" aria-modal="true" aria-labelledby="absenceTitle" onclick="if(event.target===this)closeAbsencePicker()">
   <div class="absence-box">
     <h2 id="absenceTitle">Mark Cadets Absent</h2>
-    <p id="absenceContextText">Search and select all cadets who are absent for this block.</p>
+    <p id="absenceContextText">Choose the NS level and block, then search and select absent cadets.</p>
+    <div class="absence-context-fields">
+      <label>NS Level
+        <select id="absenceNsLevel" onchange="renderAbsenceChoices()">
+          <option value="">Select NS level...</option><option value="NS1">NS1</option><option value="NS2">NS2</option><option value="NS3">NS3</option><option value="NS4">NS4</option>
+        </select>
+      </label>
+      <label>Block
+        <select id="absenceBlock" onchange="selectedAbsentCadets.clear();renderAbsenceChoices()">
+          <option value="">Select block...</option><option value="Block 1">Block 1</option><option value="Block 2">Block 2</option><option value="Block 3">Block 3</option>
+        </select>
+      </label>
+    </div>
     <input id="absenceSearch" type="search" placeholder="Search cadet names..." oninput="renderAbsenceChoices()" aria-label="Search cadet names">
     <div class="absence-tools">
       <button type="button" class="secondary" onclick="selectVisibleAbsentees(true)">Select visible</button>
